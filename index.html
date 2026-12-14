@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세포막 물질 출입 시뮬레이터</title>
+<meta name="claude:search" content="세포막을 통한 물질 출입을 보여 주는 수업용 시뮬레이터입니다. 산소, 이산화탄소, 나트륨 이온, 포도당이 인지질 2중층이나 막단백질을 지나 확산하는 모습을 예측하고 확인합니다. 적혈구를 증류수, 0.9% 소금물, 10% 소금물에 넣어 삼투에 따른 모양 변화를 보고, 학생이 크기 변화를 기록해 물이 들어갔는지 빠져나갔는지 판단합니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c171a);--ink:light-dark(#12282d,#e4eff1);--mut:light-dark(#4d6268,#9db3b8);--line:light-dark(#cfe0e3,#28403f);--band:light-dark(#0b6170,#0b4650);--sol:light-dark(#dcf1f5,#123139);--cyt:light-dark(#fff3dc,#2a2416);--panel:light-dark(#f2f8f9,#14252a);--acc:#e5484d;--win:#2f86d6;--wout:#d9822b;--ok:#2e8b57;--salt:light-dark(#62747c,#a9b9bf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,h3{line-height:1.1;margin:0}
+button,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:8px 14px;border:2px solid var(--line);background:var(--panel);border-radius:10px;cursor:pointer;font-weight:600}
+button:hover{border-color:var(--band)}
+button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+svg.st{width:100%;height:auto;display:block;border-radius:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="m-o2"><circle cx="-6" r="7" fill="#e0483c" stroke="#9e2a21" stroke-width="1.2"/><circle cx="6" r="7" fill="#e0483c" stroke="#9e2a21" stroke-width="1.2"/></g>
+<g id="m-co2"><circle cx="-11" r="6" fill="#e0483c" stroke="#9e2a21" stroke-width="1.2"/><circle cx="11" r="6" fill="#e0483c" stroke="#9e2a21" stroke-width="1.2"/><circle r="7.5" fill="#4b5458" stroke="#24292b" stroke-width="1.2"/></g>
+<g id="m-na"><circle r="8" fill="#f2c230" stroke="#9c7600" stroke-width="1.5"/><text y="4.5" text-anchor="middle" font-size="13" font-weight="800" fill="#5a4300">+</text></g>
+<g id="m-glu"><polygon points="10,0 5,8.66 -5,8.66 -10,0 -5,-8.66 5,-8.66" fill="#3fae5a" stroke="#1f6b33" stroke-width="1.5"/></g>
+</defs></svg>
+
+<style>
+.top{background:var(--band);color:#fff}
+.top .in{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px 28px}
+.top h1{font-size:clamp(28px,4vw,44px);font-weight:800;letter-spacing:-.02em}
+.top p{margin:6px 0 0;opacity:.85;font-size:15px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs a{color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:999px;border:2px solid rgba(255,255,255,.45);min-height:44px;display:inline-flex;align-items:center}
+.tabs a[aria-current=page]{background:#fff;color:#0b6170;border-color:#fff}
+</style>
+<header class="top band" style="padding-block:clamp(18px,2.6vw,32px)">
+<div class="in">
+<div><h1>세포막을 통한 물질 출입</h1><p>생명 시스템 · 교과서 130–131쪽</p></div>
+<nav class="tabs" aria-label="화면 고르기"><a href="#paths">① 이동 경로</a><a href="#osmosis">② 삼투와 세포</a><a href="#record">③ 관찰 기록</a></nav>
+</div>
+</header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:grid;gap:14px}
+.ctl h3{font-size:15px;color:var(--mut);font-weight:700}
+.mols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mols button{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left}
+.mols button svg{flex:none}
+.mols .all{grid-column:1/-1;justify-content:center}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:14px 16px}
+.card p{margin:0 0 8px}.card p:last-child{margin:0}
+#q{font-size:19px;font-weight:700}
+.link{border:0;background:none;text-decoration:underline;padding:8px 0;color:var(--mut);margin-top:6px}
+.v{font-size:20px;font-weight:800}.v.ok{color:var(--ok)}.v.no{color:var(--acc)}
+.pth{color:var(--acc)}
+.dir{font-weight:700}
+#cnt{display:grid;gap:8px}
+.crow{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:8px;align-items:center;font-size:15px}
+.bars{display:grid;gap:3px}
+.bar{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}
+.bar i{display:block;height:10px;border-radius:5px;transition:width .4s}
+.bar .o{background:#5aa9c8}.bar .n{background:#e2b23c}
+.rule{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px 28px;font-size:18px;padding:16px 20px;border-radius:14px;background:var(--panel);border-left:6px solid var(--acc)}
+.rule b{color:var(--acc)}
+#mem .tail{stroke:#e2b23c;stroke-width:2.6;fill:none}
+#mem .head{fill:#2f8fb5}
+#mem .prot.na{fill:#e8955a}#mem .prot.glu{fill:#d4716a}
+#mem .hl{opacity:0;transition:opacity .35s}
+#hl-lipid{fill:var(--acc)}#mem .hlp{fill:none;stroke:var(--acc);stroke-width:5}
+#mem.on-lipid #hl-lipid{opacity:.17}#mem.on-na #hl-na,#mem.on-glu #hl-glu{opacity:1}
+#mem .lab{font-size:17px;font-weight:700;fill:var(--ink)}
+#mem .pill{fill:var(--bg);opacity:.9}
+</style>
+<section id="paths" class="view band">
+<div class="in">
+<div class="grid">
+<div><svg id="mem" class="st" viewBox="0 0 1000 540" role="img" aria-label="세포막 단면과 이동하는 물질"><g id="memstatic"></g><g id="mg"></g></svg></div>
+<aside class="ctl">
+<h3>1. 물질 고르기</h3>
+<div class="mols" id="mols">
+<button data-m="o2"><svg viewBox="-16 -12 32 24" width="32" height="24"><use href="#m-o2"/></svg>산소</button>
+<button data-m="co2"><svg viewBox="-19 -12 38 24" width="34" height="24"><use href="#m-co2"/></svg>이산화탄소</button>
+<button data-m="na"><svg viewBox="-16 -12 32 24" width="32" height="24"><use href="#m-na"/></svg>나트륨 이온</button>
+<button data-m="glu"><svg viewBox="-16 -12 32 24" width="32" height="24"><use href="#m-glu"/></svg>포도당</button>
+<button data-m="all" class="all">네 가지 한꺼번에</button>
+</div>
+<h3>2. 농도 정하기</h3>
+<div class="seg" id="conc"><button data-c="out">세포 밖이 높음</button><button data-c="eq">같음</button><button data-c="in">세포 안이 높음</button></div>
+<div id="pred" class="card"><p id="q"></p><div class="seg"><button data-p="lipid">인지질 2중층</button><button data-p="prot">막단백질</button></div><button class="link" data-p="skip">예측 없이 바로 보기</button></div>
+<div id="ans" class="card" hidden></div>
+<div id="cnt"></div>
+<button id="reset">처음 상태로</button>
+</aside>
+</div>
+<div class="rule"><span><b>확산</b> 물질이 농도가 높은 쪽에서 낮은 쪽으로 퍼져 나가는 현상</span><span><b>선택적 투과성</b> 물질의 종류에 따라 세포막을 지나가는 정도가 다른 특성</span></div>
+</div>
+</section>
+
+<style>
+.bar2{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:18px}
+.bar2 h3{font-size:18px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:720px){.duo{grid-template-columns:minmax(0,1fr)}}
+.duo figure{margin:0;display:grid;gap:10px}
+.duo h3{font-size:clamp(20px,2.4vw,26px)}
+.stat{display:grid;gap:4px;font-size:18px;min-height:3.6em}
+.badge{justify-self:start;font-weight:800;padding:4px 12px;border-radius:999px;color:#fff;font-size:16px}
+.b-in{background:var(--win)}.b-out{background:var(--wout)}.b-eq{background:#6b7c84}
+.cmp{margin-top:22px;display:grid;gap:10px}
+.cmp div{display:grid;grid-template-columns:4.5em minmax(0,1fr);gap:12px;align-items:center;padding:12px 18px;border-radius:12px;background:var(--panel);font-size:18px}
+.cmp b{font-size:20px}
+.note{font-size:14px;color:var(--mut);margin-top:12px}
+</style>
+<section id="osmosis" class="view band" hidden>
+<div class="in">
+<div class="bar2"><h3>바깥 용액</h3><div class="seg" id="sol"></div></div>
+<div class="duo">
+<figure><h3>적혈구</h3><svg id="pa" class="st" viewBox="0 0 400 300" role="img" aria-label="소금물 속 적혈구"></svg></figure>
+<div style="display:grid;gap:16px;align-content:start;padding-top:4px"><div class="stat" id="sa" style="font-size:22px"></div>
+<div class="cmp" style="margin:0">
+<div><b>확산</b><span>용질이 농도가 <b>높은 쪽 → 낮은 쪽</b>으로 이동</span></div>
+<div><b>삼투</b><span>물이 용액의 농도가 <b>낮은 쪽 → 높은 쪽</b>으로 이동</span></div>
+</div></div>
+</div>
+<p class="note">파란 점은 물, 회색 점은 소금(용질)이에요. 0.9% 소금물은 세포 안과 농도가 비슷한 용액으로 가정한 단순화 모델이에요.</p>
+</div>
+</section>
+
+<style>
+.steps{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0 0 18px;padding:0;list-style:none;font-size:16px}
+.steps li{display:flex;gap:8px;align-items:center}
+.steps span{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--band);color:#fff;font-weight:800;font-size:14px;flex:none}
+.read{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.read b{font-size:clamp(34px,4.6vw,48px);line-height:1;font-weight:800}
+.read small{color:var(--mut);font-size:15px}
+#add{background:var(--acc);border-color:var(--acc);color:#fff}
+.tw{overflow-x:auto;margin-top:22px}
+table{width:100%;border-collapse:collapse;font-size:16px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:14px;color:var(--mut);font-weight:700}
+td select{min-height:44px;padding:6px 8px;border:2px solid var(--line);border-radius:8px;background:var(--bg);max-width:100%}
+.res-ok{color:var(--ok);font-weight:800}.res-no{color:var(--acc);font-weight:700}
+.empty{padding:22px;text-align:center;color:var(--mut);background:var(--panel);border-radius:12px;margin-top:22px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+#hint{margin:12px 0 0;font-weight:600}
+.concl{margin-top:22px;font-size:19px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.concl select{min-height:44px;padding:6px 10px;border:2px solid var(--line);border-radius:8px;background:var(--bg);font-size:17px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut);font-size:13px;padding-top:4px}.stack td:empty{display:none}}
+</style>
+<section id="record" class="view band" hidden>
+<div class="in">
+<ol class="steps"><li><span>1</span>용액 고르기</li><li><span>2</span>변화가 끝나면 크기 적기</li><li><span>3</span>모양 변화와 물의 이동 고르기</li><li><span>4</span>채점하기</li></ol>
+<div class="grid">
+<div><svg id="ps" class="st" viewBox="0 0 400 300" role="img" aria-label="관찰 중인 세포"></svg><p class="note" style="margin-top:8px">점선은 처음 크기예요.</p></div>
+<aside class="ctl">
+<h3>바깥 용액</h3><div class="seg" id="rsol"></div>
+<h3>세포 크기 (처음 = 100%)</h3>
+<div class="read"><b id="size">100%</b><small id="sst"></small></div>
+<button id="add">기록표에 크기 적기</button>
+</aside>
+</div>
+<div id="tblwrap"></div>
+<div class="acts"><button id="grade">채점하기</button><button id="copy">결과 복사</button><button id="clear">표 비우기</button><span id="msg" class="note" style="margin:0"></span></div>
+<p id="hint" hidden>힌트: 크기가 100%보다 커졌다면 물이 세포 안으로 들어간 거예요. 작아졌다면 물이 빠져나간 거예요.</p>
+<div class="concl">정리: 물은 용액의 농도가
+<select id="k1" aria-label="첫 번째 빈칸"><option value="">고르기</option><option>낮은</option><option>높은</option></select> 쪽에서
+<select id="k2" aria-label="두 번째 빈칸"><option value="">고르기</option><option>낮은</option><option>높은</option></select> 쪽으로 이동한다.
+<button id="kc">확인</button><span id="kr"></span></div>
+</div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const josa=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return c>=0&&c<11172&&c%28?'은':'는'};
+const press=(box,el)=>$$(box+' button').forEach(b=>b.setAttribute('aria-pressed',b===el?'true':'false'));
+
+/* ---------- tabs ---------- */
+const views=['paths','osmosis','record'];let cur='paths';
+function route(){const h=location.hash.slice(1);cur=views.includes(h)?h:'paths';
+ $$('.view').forEach(s=>s.hidden=s.id!==cur);
+ $$('.tabs a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+cur?'page':'false'));}
+addEventListener('hashchange',route);route();
+
+/* ---------- tab 1: membrane ---------- */
+const PROT=[{x:600,w:84,k:'na'},{x:800,w:96,k:'glu'}];
+const inProt=x=>PROT.some(p=>Math.abs(x-p.x)<p.w/2+10);
+const SP={
+ o2:{name:'산소',path:'lipid',why:'크기가 작고 전하를 띠지 않는 기체 분자예요. 인지질 2중층 사이를 그대로 지나가요.'},
+ co2:{name:'이산화탄소',path:'lipid',why:'산소처럼 크기가 작은 기체 분자예요. 인지질 2중층을 그대로 지나가요.'},
+ na:{name:'나트륨 이온',path:'prot',port:600,why:'전하를 띤 이온이라 인지질의 소수성 꼬리 부분을 지나기 어려워요. 막단백질을 통해 이동해요.'},
+ glu:{name:'포도당',path:'prot',port:800,why:'크기가 큰 분자라 인지질 2중층을 지나기 어려워요. 막단백질을 통해 이동해요.'}
+};
+let ms='<rect width="1000" height="200" fill="var(--sol)"/><rect y="340" width="1000" height="200" fill="var(--cyt)"/><rect id="hl-lipid" class="hl" y="198" width="1000" height="144"/>';
+for(let x=12;x<1000;x+=22){if(inProt(x))continue;
+ ms+=`<path class="tail" d="M${x-3} 222q-3 20 0 44M${x+3} 222q3 20 0 44M${x-3} 318q-3 -20 0 -44M${x+3} 318q3 -20 0 -44"/><circle class="head" cx="${x}" cy="214" r="9"/><circle class="head" cx="${x}" cy="326" r="9"/>`;}
+PROT.forEach(p=>{const g=p.k==='na'?17:22,h=p.w/2;
+ ms+=`<rect class="prot ${p.k}" x="${p.x-h}" y="194" width="${h-g/2}" height="152" rx="20"/><rect class="prot ${p.k}" x="${p.x+g/2}" y="194" width="${h-g/2}" height="152" rx="20"/><rect id="hl-${p.k}" class="hl hlp" x="${p.x-h-9}" y="185" width="${p.w+18}" height="170" rx="26"/>`;
+ ms+=`<rect class="pill" x="${p.x-42}" y="362" width="84" height="28" rx="14"/><text class="lab" x="${p.x}" y="382" text-anchor="middle">막단백질</text>`;});
+ms+='<rect class="pill" x="140" y="256" width="132" height="28" rx="14"/><text class="lab" x="206" y="276" text-anchor="middle">인지질 2중층</text>';
+ms+='<text class="lab" x="18" y="28" font-size="20">세포 밖</text><text class="lab" x="18" y="528" font-size="20">세포 안</text>';
+$('#memstatic').innerHTML=ms;
+
+const R={out:{y0:40,y1:182},in:{y0:400,y1:505}};
+let parts=[],sel='o2',conc='out',running=false,acc=0;
+const mk=(sp,side)=>({sp,side,x:rnd(40,960),y:rnd(R[side].y0,R[side].y1),vx:rnd(-1,1),vy:rnd(-1,1),mv:null});
+function setup(){parts=[];const keys=sel==='all'?Object.keys(SP):[sel];
+ const [a,b]=conc==='out'?[14,3]:conc==='in'?[3,14]:[9,9];const f=sel==='all'?.6:1;
+ keys.forEach(sp=>{for(let i=0;i<Math.round(a*f);i++)parts.push(mk(sp,'out'));for(let i=0;i<Math.round(b*f);i++)parts.push(mk(sp,'in'))});
+ counts();}
+function cross(p){const s=SP[p.sp],up=p.side==='out',yA=up?186:354,yB=up?354:186;let x;
+ if(s.path==='prot')x=s.port;else{x=Math.max(30,Math.min(520,p.x+rnd(-50,50)));}
+ const ns=up?'in':'out';const end={x:Math.max(40,Math.min(960,x+rnd(-140,140))),y:rnd(R[ns].y0,R[ns].y1)};
+ p.side=ns;
+ if(reduce){p.x=end.x;p.y=end.y;return}
+ p.mv={pts:[{x:p.x,y:p.y},{x,y:yA},{x,y:yB},end],t:0,d:[650,900,650]};}
+function tick(){const keys=[...new Set(parts.map(p=>p.sp))];
+ keys.forEach(sp=>{const free=parts.filter(p=>p.sp===sp&&!p.mv);if(free.length)cross(free[Math.floor(Math.random()*free.length)])});counts();}
+function counts(){const keys=[...new Set(parts.map(p=>p.sp))];
+ $('#cnt').innerHTML='<h3 style="font-size:15px;color:var(--mut)">분자 수</h3>'+keys.map(sp=>{const o=parts.filter(p=>p.sp===sp&&p.side==='out').length,n=parts.filter(p=>p.sp===sp&&p.side==='in').length,t=o+n||1;
+  return `<div class="crow"><span>${SP[sp].name}</span><div class="bars"><div class="bar"><i class="o" style="width:${o/t*80}%"></i>밖 ${o}</div><div class="bar"><i class="n" style="width:${n/t*80}%"></i>안 ${n}</div></div></div>`}).join('');}
+function dirTxt(){return conc==='eq'?'농도가 같으면 양쪽으로 드나드는 양이 같아서 전체 양은 거의 변하지 않아요.':
+ `이동 방향: ${conc==='out'?'세포 밖 → 세포 안':'세포 안 → 세포 밖'} (농도가 높은 쪽 → 낮은 쪽)`}
+const pathTxt=k=>SP[k].path==='lipid'?'인지질 2중층으로 확산':'막단백질을 통해 이동';
+let pick=null;
+function hl(){const m=$('#mem');m.classList.remove('on-lipid','on-na','on-glu');if(!running)return;
+ (sel==='all'?Object.keys(SP):[sel]).forEach(k=>m.classList.add(SP[k].path==='lipid'?'on-lipid':'on-'+k));}
+function showAns(){const a=$('#ans');
+ if(sel==='all'){a.innerHTML=Object.keys(SP).map(k=>`<p><b>${SP[k].name}</b> → <b class="pth">${pathTxt(k)}</b></p>`).join('')+`<p class="dir">${dirTxt()}</p>`;}
+ else{const s=SP[sel],ok=pick==='skip'?null:pick===s.path;
+  a.innerHTML=(ok===null?'':`<p class="v ${ok?'ok':'no'}">${ok?'맞았어요!':'예측과 달라요'}</p>`)+`<p><b>${s.name}</b> → <b class="pth">${pathTxt(sel)}</b></p><p>${s.why}</p><p class="dir">${dirTxt()}</p>`;}
+ a.hidden=false;}
+function choose(m){sel=m;pick=null;press('#mols',$(`#mols [data-m="${m}"]`));setup();
+ if(m==='all'){running=true;$('#pred').hidden=true;showAns();}
+ else{running=false;$('#ans').hidden=true;$('#pred').hidden=false;$('#q').textContent=`${SP[m].name}${josa(SP[m].name)} 어느 길로 세포막을 지나갈까?`;}
+ hl();}
+$('#mols').addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(b.dataset.m)});
+$('#conc').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;conc=b.dataset.c;press('#conc',b);setup();if(running)showAns()});
+$('#pred').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pick=b.dataset.p;running=true;$('#pred').hidden=true;showAns();hl()});
+$('#reset').addEventListener('click',()=>choose(sel));
+press('#conc',$('#conc [data-c="out"]'));choose('o2');
+
+const mg=$('#mg');
+function memStep(dt){
+ if(running){acc+=dt;if(acc>650){acc=0;tick()}}
+ for(const p of parts){
+  if(p.mv){const m=p.mv;m.t+=dt;let t=m.t,i=0;while(i<3&&t>m.d[i]){t-=m.d[i];i++}
+   if(i>=3){p.x=m.pts[3].x;p.y=m.pts[3].y;p.mv=null;counts();continue}
+   const k=t/m.d[i],e=k<.5?2*k*k:1-((-2*k+2)**2)/2,a=m.pts[i],b=m.pts[i+1];p.x=a.x+(b.x-a.x)*e;p.y=a.y+(b.y-a.y)*e;}
+  else if(!reduce){p.vx=Math.max(-1,Math.min(1,p.vx+rnd(-.15,.15)));p.vy=Math.max(-1,Math.min(1,p.vy+rnd(-.15,.15)));
+   p.x+=p.vx*dt*.05;p.y+=p.vy*dt*.05;const r=R[p.side];
+   if(p.x<30||p.x>970)p.vx*=-1;if(p.y<r.y0||p.y>r.y1)p.vy*=-1;
+   p.x=Math.max(30,Math.min(970,p.x));p.y=Math.max(r.y0,Math.min(r.y1,p.y));}
+ }
+ mg.innerHTML=parts.map(p=>`<use href="#m-${p.sp}" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}"/>`).join('');}
+
+/* ---------- osmosis model ---------- */
+const LV=[{c:0,t:'증류수'},{c:.9,t:'0.9% 소금물'},{c:10,t:'10% 소금물'}];
+const SALT={0:0,.6:10,.9:15,3:32,10:64};
+function eqV(type,c){if(type==='a')return c===0?1.75:.4+.6*.9/c;return c<.9?1.06:c===.9?1:.4+.6*.9/c}
+const OUT=Array.from({length:64},()=>[rnd(12,388),rnd(12,288)]);
+const INS=Array.from({length:15},(_,i)=>{const a=i*2.399,r=Math.sqrt((i+.5)/15)*.8;return[Math.cos(a)*r,Math.sin(a)*r]});
+function blob(R,a){let d='';for(let i=0;i<=72;i++){const t=i/72*Math.PI*2,r=R*(1-a+2*a*Math.abs(Math.sin(7*t))**3);d+=(i?'L':'M')+(200+r*Math.cos(t)).toFixed(1)+' '+(150+r*Math.sin(t)).toFixed(1)}return d+'Z'}
+function makePanel(svg,type,o){
+ const P={svg,type,o,V:1,tV:1,c:.9,burst:false,dots:[]};
+ P.set=(c,fresh)=>{P.c=c;if(fresh||P.burst){P.V=1;P.burst=false}P.dots=[];P.tV=eqV(P.type,c);
+  if(reduce){P.V=P.tV;if(P.type==='a'&&P.V>1.6)P.burst=true}};
+ P.settled=()=>P.burst||Math.abs(P.tV-P.V)<.006;
+ P.step=dt=>{
+  if(!P.burst){P.V+=(P.tV-P.V)*(1-Math.exp(-dt/1000));if(P.type==='a'&&P.V>1.6){P.burst=true;P.dots=[]}}
+  const g=geo();
+  if(o.water&&!reduce&&!P.burst){const f=P.tV-P.V,dir=f>.01?1:f<-.01?-1:0;
+   if(dir&&Math.random()<dt*.016)P.dots.push({a:rnd(0,6.283),d:dir,t:0});
+   if(Math.random()<dt*.003)P.dots.push({a:rnd(0,6.283),d:1,t:0});
+   if(Math.random()<dt*.003)P.dots.push({a:rnd(0,6.283),d:-1,t:0});}
+  P.dots.forEach(d=>d.t+=dt);P.dots=P.dots.filter(d=>d.t<1000);
+  draw(g);};
+ function geo(){if(P.type==='a'){return{R:62*Math.sqrt(Math.min(P.V,1.6))}}
+  const ws=1+Math.max(0,P.V-1)*.8,ow=250*ws,oh=170*ws,iw=ow-16,ih=oh-16,s=Math.min(1,Math.sqrt(P.V));
+  return{ow,oh,iw,ih,s,pw:iw*s,ph:ih*s,rx:Math.min(ih*s/2,6+(1-s)*150)}}
+ function draw(g){
+  let h='<rect width="400" height="300" fill="var(--sol)"/>';
+  const n=SALT[P.c];
+  OUT.slice(0,n).forEach(([x,y])=>{let show=true;
+   if(P.type==='a'){if(!P.burst&&Math.hypot(x-200,y-150)<g.R*1.12+5)show=false}
+   else{const inW=Math.abs(x-200)<g.ow/2+6&&Math.abs(y-150)<g.oh/2+6,inI=Math.abs(x-200)<g.iw/2-4&&Math.abs(y-150)<g.ih/2-4,inP=Math.abs(x-200)<g.pw/2+4&&Math.abs(y-150)<g.ph/2+4;
+    if(inW&&!(g.s<.97&&inI&&!inP))show=false}
+   if(show)h+=`<circle cx="${x}" cy="${y}" r="3.2" fill="var(--salt)"/>`});
+  let bx,by;
+  if(P.type==='a'){const R=g.R;bx=by=R;
+   if(P.burst){h+=`<circle cx="200" cy="150" r="${R*1.35}" fill="#d9443c" opacity=".13"/><circle cx="200" cy="150" r="${R}" fill="none" stroke="#c23a32" stroke-width="2.5" stroke-dasharray="7 7" opacity=".75"/>`;
+    [[-40,-30],[35,-42],[50,25],[-30,45],[5,10]].forEach(([dx,dy],i)=>h+=`<path d="M${200+dx} ${150+dy}q8 -6 14 2" stroke="#c23a32" stroke-width="3" fill="none" opacity=".6"/>`);
+    h+='<text x="200" y="157" text-anchor="middle" font-size="22" font-weight="800" fill="#b3322b">터짐</text>';}
+   else{const a=P.V<1?Math.min(.11,(1-P.V)*.24):0,pal=P.V<=1?.8:Math.max(0,.8-(P.V-1)*2.2);
+    h+=`<path d="${blob(R,a)}" fill="#d9443c" stroke="#a52a24" stroke-width="2"/><circle cx="200" cy="150" r="${(R*.42).toFixed(1)}" fill="#f29a8f" opacity="${pal.toFixed(2)}"/>`;
+    if(P.V>1.04)h+=`<ellipse cx="${200-R*.35}" cy="${150-R*.4}" rx="${R*.28}" ry="${R*.16}" fill="#fff" opacity="${Math.min(.35,(P.V-1)*1.2).toFixed(2)}" transform="rotate(-30 ${200-R*.35} ${150-R*.4})"/>`;
+    INS.forEach(([x,y])=>h+=`<circle cx="${(200+x*R*.85).toFixed(1)}" cy="${(150+y*R*.85).toFixed(1)}" r="3.2" fill="#7a2420" opacity=".7"/>`);}
+   if(o.ghost)h+='<circle cx="200" cy="150" r="62" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 6" opacity=".5"/>';}
+  else{bx=g.pw/2;by=g.ph/2;
+   h+=`<rect x="${200-g.ow/2}" y="${150-g.oh/2}" width="${g.ow}" height="${g.oh}" rx="6" fill="none" stroke="#5c9a3c" stroke-width="9"/>`;
+   h+=`<rect x="${(200-g.pw/2).toFixed(1)}" y="${(150-g.ph/2).toFixed(1)}" width="${g.pw.toFixed(1)}" height="${g.ph.toFixed(1)}" rx="${g.rx.toFixed(1)}" fill="#b058a6" stroke="#6b2a66" stroke-width="3"/>`;
+   h+=`<circle cx="${(200-g.pw*.3).toFixed(1)}" cy="${(150-g.ph*.12).toFixed(1)}" r="9" fill="#4f1b4b" opacity=".75"/>`;
+   INS.forEach(([x,y])=>h+=`<circle cx="${(200+x*g.pw*.42).toFixed(1)}" cy="${(150+y*g.ph*.42).toFixed(1)}" r="3.2" fill="#f3d3ef" opacity=".85"/>`);
+   if(o.ghost)h+=`<rect x="${200-117}" y="${150-77}" width="234" height="154" rx="6" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 6" opacity=".5"/>`;
+   if(o.labels){h+=`<text x="200" y="${150-g.oh/2-12}" text-anchor="middle" font-size="15" font-weight="700" fill="#3f7a26">세포벽</text>`;
+    if(g.s<.93)h+=`<text x="200" y="${(150-g.ph/2-7).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#6b2a66">세포막</text>`;}}
+  P.dots.forEach(d=>{const k=d.t/1000,f=d.d>0?1.4-.65*k:.75+.65*k,op=Math.sin(Math.PI*k);
+   h+=`<circle cx="${(200+Math.cos(d.a)*bx*f).toFixed(1)}" cy="${(150+Math.sin(d.a)*by*f).toFixed(1)}" r="4" fill="var(--win)" opacity="${op.toFixed(2)}"/>`});
+  svg.innerHTML=h;}
+ return P;}
+
+/* ---------- tab 2: teacher osmosis ---------- */
+const pa=makePanel($('#pa'),'a',{water:true,labels:true});
+const ST={a:{0:['in','물이 계속 들어옴','부피가 커지다가 결국 터져요.'],.6:['in','물이 들어옴','부피가 커져요.'],.9:['eq','들어오고 나가는 물의 양이 같음','모양이 그대로예요.'],3:['out','물이 빠져나감','부피가 줄어 쭈그러들어요.'],10:['out','물이 빠져나감','부피가 많이 줄어 쭈그러들어요.']},
+ p:{0:['in','물이 들어옴','세포가 팽팽해지지만 세포벽이 있어 터지지 않아요.'],.6:['in','물이 들어옴','세포가 팽팽해지지만 세포벽이 있어 터지지 않아요.'],.9:['eq','들어오고 나가는 물의 양이 같음','모양이 그대로예요.'],3:['out','물이 빠져나감','세포막이 세포벽에서 떨어져요.'],10:['out','물이 빠져나감','세포막이 세포벽에서 크게 떨어져요.']}};
+function stat(el,type,c){const [k,a,b]=ST[type][c];el.innerHTML=`<span class="badge b-${k}">${a}</span><span>${b}</span>`}
+$('#sol').innerHTML=LV.map((l,i)=>`<button data-i="${i}">${l.t}</button>`).join('');
+function setSol(i){const c=LV[i].c;press('#sol',$(`#sol [data-i="${i}"]`));pa.set(c);stat($('#sa'),'a',c)}
+$('#sol').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSol(+b.dataset.i)});
+setSol(2);
+
+/* ---------- tab 3: student record ---------- */
+const ps=makePanel($('#ps'),'a',{water:false,ghost:true});
+let rt='a',ri=0;
+$('#rsol').innerHTML=LV.map((l,i)=>`<button data-i="${i}">${l.t}</button>`).join('');
+function rset(){press('#rsol',$(`#rsol [data-i="${ri}"]`));ps.set(LV[ri].c,true)}
+$('#rsol').addEventListener('click',e=>{const b=e.target.closest('button');if(b){ri=+b.dataset.i;rset()}});
+rset();
+let lastRead='';
+function updRead(){const done=ps.settled(),v=ps.burst?'터짐':Math.round(ps.V*100)+'%',st=done?'변화 끝 · 기록할 수 있어요':'변화 중…',key=v+st;
+ if(key===lastRead)return;lastRead=key;$('#size').textContent=v;$('#sst').textContent=st;$('#add').disabled=!done;}
+
+const SH=['부풀었다','터졌다','변화 없다','쭈그러들었다'];
+const WA=['물이 들어갔다','물이 빠져나갔다','들어오고 나간 양이 같다'];
+const ansS=(t,c)=>t==='a'?(c===0?SH[1]:c<.9?SH[0]:c===.9?SH[2]:SH[3]):(c<.9?SH[0]:c===.9?SH[2]:SH[4]);
+const ansW=c=>c<.9?WA[0]:c===.9?WA[2]:WA[1];
+const TN={a:'적혈구',p:'양파 표피 세포'};
+const base=()=>LV.map(l=>({t:'a',c:l.c,size:'',shape:'',water:'',g:false}));
+let rows=null;
+try{rows=JSON.parse(localStorage.getItem('mem-sim-rec-v3')||'null')}catch(e){}
+if(!Array.isArray(rows)||rows.length!==3)rows=base();
+const save=()=>{try{localStorage.setItem('mem-sim-rec-v3',JSON.stringify(rows))}catch(e){}};
+const opt=(arr,v)=>'<option value="">고르기</option>'+arr.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('');
+function render(){
+ $('#tblwrap').innerHTML='<div class="tw"><table class="stack"><thead><tr><th>바깥 용액</th><th>크기</th><th>모양 변화</th><th>물의 이동</th><th>채점</th></tr></thead><tbody>'+
+ rows.map((r,i)=>{let res='';if(r.g){const a=r.shape===ansS(r.t,r.c),b=r.water===ansW(r.c);res=a&&b?'<span class="res-ok">맞음</span>':`<span class="res-no">${[a?'':'모양 변화',b?'':'물의 이동'].filter(Boolean).join(', ')} 다시</span>`}
+  return `<tr><td>${LV.find(l=>l.c===r.c).t}</td><td>${r.size?`<b>${r.size}</b>`:'<span style="color:var(--mut)">관찰 전</span>'}</td><td><select data-i="${i}" data-f="shape" aria-label="모양 변화">${opt(SH,r.shape)}</select></td><td><select data-i="${i}" data-f="water" aria-label="물의 이동">${opt(WA,r.water)}</select></td><td>${res}</td></tr>`}).join('')+'</tbody></table></div>';
+ $('#hint').hidden=!rows.some(r=>r.g&&(r.shape!==ansS(r.t,r.c)||r.water!==ansW(r.c)));}
+$('#tblwrap').addEventListener('change',e=>{const s=e.target.closest('select');if(!s)return;const r=rows[+s.dataset.i];r[s.dataset.f]=s.value;r.g=false;save();render()});
+$('#add').addEventListener('click',()=>{const c=LV[ri].c,size=ps.burst?'터짐':Math.round(ps.V*100)+'%';
+ const ex=rows.find(r=>r.t===rt&&r.c===c);ex.size=size;ex.g=false;
+ save();render();$('#msg').textContent=`${LV[ri].t} 크기를 적었어요.`});
+$('#grade').addEventListener('click',()=>{const done=rows.filter(r=>r.shape||r.water);if(!done.length){$('#msg').textContent='먼저 모양 변화와 물의 이동을 골라 주세요.';return}
+ done.forEach(r=>r.g=true);save();render();
+ const n=done.filter(r=>r.shape===ansS(r.t,r.c)&&r.water===ansW(r.c)).length;$('#msg').textContent=`${done.length}개 중 ${n}개 맞음`});
+$('#clear').addEventListener('click',()=>{rows=base();save();render();$('#msg').textContent='표를 비웠어요.'});
+$('#copy').addEventListener('click',async()=>{const t=['바깥 용액\t크기\t모양 변화\t물의 이동',...rows.map(r=>[LV.find(l=>l.c===r.c).t,r.size,r.shape||'-',r.water||'-'].join('\t'))].join('\n');
+ try{await navigator.clipboard.writeText(t);$('#msg').textContent='기록표를 복사했어요.'}catch(e){$('#msg').textContent='복사가 막혀 있어요. 표를 직접 선택해 복사하세요.'}});
+$('#kc').addEventListener('click',()=>{const ok=$('#k1').value==='낮은'&&$('#k2').value==='높은';$('#kr').innerHTML=ok?'<span class="res-ok">맞음</span>':'<span class="res-no">다시 생각해 보세요</span>'});
+render();
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function loop(now){const dt=Math.min(50,now-last);last=now;
+ if(cur==='paths')memStep(dt);
+ else if(cur==='osmosis'){pa.step(dt)}
+ else{ps.step(dt);updRead()}
+ requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
